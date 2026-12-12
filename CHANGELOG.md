@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/cpecontainers/app-sample-parental-control/compare/v0.2.0...v0.2.1) (2026-12-12)
+
+
+### Fixed
+
+* a scheduled block is written as TR-181 defines it, so the device is free outside its blocked hours ([#8](https://github.com/cpecontainers/app-sample-parental-control/issues/8)) ([023a80f](https://github.com/cpecontainers/app-sample-parental-control/commit/023a80f76d952a2e6bbc30d27bfaf012e8231921))
+
 ## [0.2.0](https://github.com/cpecontainers/app-sample-parental-control/compare/v0.1.1...v0.2.0) (2026-12-12)
 
 
