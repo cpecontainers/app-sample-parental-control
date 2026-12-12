@@ -65,4 +65,33 @@ records:
       - name: uninstall
         result: pass
         note: The app removed its row as it stopped and the device was online again.
-
+  - appVersion: 0.3.0
+    date: 2026-12-12
+    firmware:
+      name: RDK-B
+      version: 2026Q1
+      build: rdk-generic-broadband-image-armefi64-rdk-broadband-20261210003214
+      architecture: arm64
+      target: emulated
+    executionEnvironment: default (dsm, Dobby)
+    evidence:
+      tier: reproduced
+      harness: https://github.com/ispx-limited/cpe-labs
+      procedure: https://github.com/cpecontainers/app-template/blob/main/docs/testing.md
+    result: fail
+    measured:
+      # Resident memory, read to the nearest kilobyte.
+      memoryBytes: 440000
+    checks:
+      - name: install
+        result: pass
+        note: Installed by InstallDU() from a bundle made by rdkb/bundle.sh with the settings.
+      - name: wan-egress-http
+        result: pass
+        note: Polled the policy service and posted its status.
+      - name: tr181-hosts-accesscontrol
+        result: fail
+        note: The firmware has no Device.Hosts.AccessControl. Each device's rule was reported as USP error 7004 and nothing was blocked.
+      - name: uninstall
+        result: pass
+        note: The process stopped.

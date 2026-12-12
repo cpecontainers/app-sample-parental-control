@@ -39,3 +39,8 @@ jobs:
             echo "$f $size bytes"
             [ "$size" -le "$budget" ] || { echo "$f is over the $budget byte budget"; exit 1; }
           done
+      - name: RDK-B bundles
+        run: |
+          rdkb/bundle.sh out/parental-control-aarch64-unknown-linux-musl arm64 parental-control-rdkb-arm64.tar
+          rdkb/bundle.sh out/parental-control-armv7-unknown-linux-musleabihf arm parental-control-rdkb-armv7.tar
+          tar -tvf parental-control-rdkb-arm64.tar
