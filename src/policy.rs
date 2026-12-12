@@ -43,6 +43,60 @@ impl Window {
     }
 }
 
+const WEEK: usize = 7 * 1440;
+
+/// The times of the week a device may be online, given the windows it is
+/// blocked in: the complement, cut at midnight so that each window starts
+/// and ends on one day, and with days that share the same hours merged
+/// into one window. TR-181 states schedules this way round: under
+/// AccessPolicy Allow a Schedule row is a time access is allowed, and
+/// outside every row it is not.
+pub fn allowed(blocked: &[Window]) -> Vec<Window> {
+    let mut minute = vec![false; WEEK];
+    for w in blocked {
+        for (day, on) in w.days.iter().enumerate() {
+            if *on {
+                let start = day * 1440 + usize::from(w.start);
+                for m in 0..usize::from(w.minutes) {
+                    minute[(start + m) % WEEK] = true;
+                }
+            }
+        }
+    }
+    // (start in the day, length) for each day, free stretches only.
+    let mut windows: Vec<Window> = Vec::new();
+    for day in 0..7 {
+        let mut m = 0;
+        while m < 1440 {
+            if minute[day * 1440 + m] {
+                m += 1;
+                continue;
+            }
+            let from = m;
+            while m < 1440 && !minute[day * 1440 + m] {
+                m += 1;
+            }
+            let (start, minutes) = (from as u16, (m - from) as u16);
+            match windows
+                .iter_mut()
+                .find(|w| w.start == start && w.minutes == minutes)
+            {
+                Some(w) => w.days[day] = true,
+                None => {
+                    let mut days = [false; 7];
+                    days[day] = true;
+                    windows.push(Window {
+                        days,
+                        start,
+                        minutes,
+                    });
+                }
+            }
+        }
+    }
+    windows
+}
+
 #[derive(Debug, PartialEq, Clone)]
 pub enum Rule {
     /// Blocked at all times.
@@ -228,6 +282,46 @@ mod tests {
             many.join(",")
         ))
         .is_err());
+    }
+
+    fn window(days: &[usize], start: u16, minutes: u16) -> Window {
+        let mut d = [false; 7];
+        for i in days {
+            d[*i] = true;
+        }
+        Window {
+            days: d,
+            start,
+            minutes,
+        }
+    }
+
+    #[test]
+    fn allowed_is_the_rest_of_the_week() {
+        // Blocked Monday and Tuesday from 21:00 for an hour.
+        let a = allowed(&[window(&[0, 1], 21 * 60, 60)]);
+        assert_eq!(
+            a,
+            [
+                window(&[0, 1], 0, 21 * 60),
+                window(&[0, 1], 22 * 60, 120),
+                window(&[2, 3, 4, 5, 6], 0, 1440)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_window_past_midnight_blocks_the_next_morning_too() {
+        // Sunday 23:00 for two hours reaches into Monday.
+        let a = allowed(&[window(&[6], 23 * 60, 120)]);
+        assert!(a.contains(&window(&[0], 60, 1380)));
+        assert!(a.contains(&window(&[6], 0, 23 * 60)));
+        assert!(a.contains(&window(&[1, 2, 3, 4, 5], 0, 1440)));
+    }
+
+    #[test]
+    fn blocked_all_week_leaves_nothing_allowed() {
+        assert!(allowed(&[window(&[0, 1, 2, 3, 4, 5, 6], 0, 1440)]).is_empty());
     }
 
     #[test]
