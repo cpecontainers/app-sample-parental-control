@@ -38,6 +38,31 @@ records:
       - name: uninstall
         result: pass
         note: The app removed its own rows as it stopped, reported that, and left the other row.
+  - appVersion: 0.2.1
+    date: 2026-12-12
+    firmware:
+      name: prplOS
+      version: 5.2.1
+      build: r0+32319-24d86c7a82
+      architecture: x86-64
+      target: emulated
+    executionEnvironment: generic (lxc:5.0.3)
+    evidence:
+      tier: reproduced
+      harness: https://github.com/ispx-limited/cpe-labs
+      procedure: https://github.com/cpecontainers/app-template/blob/main/docs/testing.md
+    result: pass
+    checks:
+      - name: install
+        result: pass
+        note: Installed by InstallDU() from a registry, with HostObject for the Broker's sockets and NetworkConfig Lan and Wan.
       - name: traffic-blocked
-        result: unavailable
-        note: The harness has no device on its LAN. A Deny row for an address the gateway had not seen produced no firewall rule, and whether one for a present device does was not tested.
+        result: pass
+        note: A device on the gateway's LAN lost the internet when blocked, kept the gateway, and got the internet back when the rule was lifted.
+      - name: schedule
+        result: pass
+        note: Blocked in a window covering now, the device was offline; in a window later that day, online.
+      - name: uninstall
+        result: pass
+        note: The app removed its row as it stopped and the device was online again.
+

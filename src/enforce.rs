@@ -6,7 +6,7 @@
 //! restart or a crash halfway picks up where the table actually is.
 //! Rows it did not make are never touched.
 
-use crate::policy::{Device, Rule};
+use crate::policy::{allowed, Device, Rule};
 
 pub const TABLE: &str = "Device.Hosts.AccessControl.";
 /// Every row this app makes has an alias starting with this.
@@ -66,10 +66,12 @@ impl Table for usp::client::Client {
 pub fn alias(device: &Device) -> String {
     let rule = match &device.rule {
         Rule::Always => "always".to_string(),
-        Rule::During(windows) => windows
-            .iter()
-            .map(|w| format!("{}@{}+{};", w.day_names(), w.start, w.minutes))
-            .collect(),
+        // "allow:" marks rows written as allowed windows. Rows from before,
+        // written as Deny with the blocked windows, hash differently and so
+        // are replaced.
+        Rule::During(windows) => windows.iter().fold("allow:".to_string(), |s, w| {
+            s + &format!("{}@{}+{};", w.day_names(), w.start, w.minutes)
+        }),
     };
     // FNV-1a. It only has to tell one rule from another.
     let hash = rule.bytes().fold(0x811c_9dc5_u32, |h, b| {
@@ -90,38 +92,47 @@ pub struct Outcome {
     pub errors: Vec<String>,
 }
 
-/// A row is made disabled, given its windows, and only then enabled. A
-/// row enabled before its windows were in would block the device at all
-/// hours, which is the opposite of a mistake worth risking.
+/// The row for a device. TR-181 gives a schedule meaning only under
+/// AccessPolicy Allow, where each Schedule row is a time the device may be
+/// online: under Deny the schedule is ignored and the device is blocked at
+/// all hours. So a device blocked always is a Deny row with no schedule,
+/// and one blocked during windows is an Allow row whose schedule is the
+/// rest of the week. Blocked windows that cover the whole week are Deny.
+///
+/// A row is made disabled, given its schedule, and only then enabled, so
+/// the gateway never acts on half a rule.
 fn add(table: &mut impl Table, device: &Device) -> Result<(), String> {
     let alias = alias(device);
+    let allow = match &device.rule {
+        Rule::Always => Vec::new(),
+        Rule::During(blocked) => allowed(blocked),
+    };
+    let policy = if allow.is_empty() { "Deny" } else { "Allow" };
     let row = table.add(
         TABLE,
         &[
             ("Alias", &alias),
             ("PhysAddress", &device.mac),
-            ("AccessPolicy", "Deny"),
+            ("AccessPolicy", policy),
             ("Enable", "false"),
         ],
     )?;
     let filled = (|| {
-        if let Rule::During(windows) = &device.rule {
-            for w in windows {
-                let (days, start, seconds) = (
-                    w.day_names(),
-                    w.start_time(),
-                    (u32::from(w.minutes) * 60).to_string(),
-                );
-                table.add(
-                    &format!("{row}Schedule."),
-                    &[
-                        ("Day", &days),
-                        ("StartTime", &start),
-                        ("Duration", &seconds),
-                        ("Enable", "true"),
-                    ],
-                )?;
-            }
+        for w in &allow {
+            let (days, start, seconds) = (
+                w.day_names(),
+                w.start_time(),
+                (u32::from(w.minutes) * 60).to_string(),
+            );
+            table.add(
+                &format!("{row}Schedule."),
+                &[
+                    ("Day", &days),
+                    ("StartTime", &start),
+                    ("Duration", &seconds),
+                    ("Enable", "true"),
+                ],
+            )?;
         }
         table.set(&row, &[("Enable", "true")])
     })();
@@ -286,17 +297,36 @@ mod tests {
                 t.value(&scheduled, "AccessPolicy"),
                 t.value(&scheduled, "Enable")
             ),
-            ("Deny".to_string(), "true".to_string())
+            ("Allow".to_string(), "true".to_string())
         );
-        let window = format!("{scheduled}Schedule.3.");
-        assert_eq!(
+        // Blocked Monday and Tuesday 21:00 to 22:00, so allowed before and
+        // after on those days, and all day on the others.
+        let schedule = |n: u32| {
+            let w = format!("{scheduled}Schedule.{n}.");
             (
-                t.value(&window, "Day"),
-                t.value(&window, "StartTime"),
-                t.value(&window, "Duration")
-            ),
-            ("Monday,Tuesday".into(), "21:00".into(), "3600".into())
+                t.value(&w, "Day"),
+                t.value(&w, "StartTime"),
+                t.value(&w, "Duration"),
+            )
+        };
+        assert_eq!(
+            schedule(3),
+            ("Monday,Tuesday".into(), "00:00".into(), "75600".into())
         );
+        assert_eq!(
+            schedule(4),
+            ("Monday,Tuesday".into(), "22:00".into(), "7200".into())
+        );
+        assert_eq!(
+            schedule(5),
+            (
+                "Wednesday,Thursday,Friday,Saturday,Sunday".into(),
+                "00:00".into(),
+                "86400".into()
+            )
+        );
+        let always = t.own()[0].to_string();
+        assert_eq!(t.value(&always, "AccessPolicy"), "Deny");
     }
 
     #[test]

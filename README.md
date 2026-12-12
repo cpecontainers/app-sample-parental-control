@@ -19,18 +19,27 @@ It is built from the
 [cpecontainers app template](https://github.com/cpecontainers/app-template)
 on the [usp](https://github.com/cpecontainers/usp) library.
 
-## What is and is not proven
+## What it was seen to do
 
-On prplOS 5.2.1, emulated, the rules reach the gateway's table exactly
-as the policy says, change when the policy changes, and go when the app
-goes.
+On prplOS 5.2.1, emulated, with a device on the gateway's LAN (the
+[cpe-labs](https://github.com/ispx-limited/cpe-labs) harness's
+`HOME_DEVICE`), watching that device's own traffic:
 
-**That the gateway then blocks the device has not been tested.** The
-harness has no device on its LAN to block. A Deny row for an address
-the gateway had never seen produced no firewall rule there, and whether
-a row for a present device does is not known. A data model can accept a
-setting and not act on it. Before relying on this on any gateway, block
-a real device and watch it lose its connection.
+| Policy for the device | The device could reach the internet |
+|---|---|
+| None | Yes |
+| Blocked always | No. It could still reach the gateway |
+| Blocked in a window covering now | No |
+| Blocked in a window later today | Yes |
+| Blocked, then the app uninstalled | Yes, once the app had removed its row |
+
+The gateway turned each row into a firewall rule on the device's MAC
+address within seconds.
+
+**Releases before 0.2.1 blocked a scheduled device at all hours** on
+this firmware. They wrote the blocked windows under `AccessPolicy`
+`Deny`, and TR-181 says that under `Deny` a schedule is ignored. The
+gateway did as the standard says; the app was wrong.
 
 ## This app changes the gateway
 
@@ -45,8 +54,8 @@ The other samples observe. This one writes, so:
 - **A policy is applied whole or not at all.** One bad address or hour
   anywhere in it refuses the document.
 - **A row is enabled last.** It is made disabled, given its hours, and
-  only then switched on. If the hours are refused the row is removed: a
-  row without them would block the device at all times.
+  only then switched on, so the gateway never acts on half a rule. If
+  the hours are refused the row is removed.
 - **When the service cannot be reached, nothing changes.** The rules in
   force stay in force. The same when a policy is refused.
 - **When the app stops, its rows go.** A stop is usually an uninstall,
@@ -90,7 +99,7 @@ with HTTP Basic. The gateway is always the one that calls.
 | `schedule` | At most 8 windows during which the device is blocked. Outside them it is not |
 | `days` | One or more of `mon` `tue` `wed` `thu` `fri` `sat` `sun` |
 | `start` | `HH:MM`, 00:00 to 23:59, in the gateway's local time |
-| `minutes` | 1 to 1440. A window that runs past midnight is written as it is; how a gateway reads one has not been tested |
+| `minutes` | 1 to 1440. A window may run past midnight into the next day |
 
 Fields the app does not know, such as `name`, are ignored. The answer
 has a `Content-Length`, is not chunked and is at most 64 KB.
@@ -139,15 +148,29 @@ Environment variables, set at install.
 
 ## How a policy becomes rows
 
+TR-181 gives a schedule meaning only under `AccessPolicy` `Allow`: each
+`Schedule` row is a time the device may be online, and outside every
+row it is blocked. Under `Deny` the device is blocked at all hours and
+any schedule is ignored. So the app writes the opposite of what the
+policy lists: the hours the device is free.
+
 | Policy | Row in `Device.Hosts.AccessControl.` |
 |---|---|
 | `mac` | `PhysAddress` |
-| any rule | `AccessPolicy` = `Deny`, `Enable` = `true` |
-| each window | a `Schedule.` row: `Day` as `Monday,Tuesday`, `StartTime` as `HH:MM`, `Duration` in seconds |
+| `blocked: true` | `AccessPolicy` = `Deny`, no schedule |
+| `schedule` | `AccessPolicy` = `Allow`, with a `Schedule.` row for each stretch of the week outside the blocked windows: `Day` as `Monday,Tuesday`, `StartTime` as `HH:MM`, `Duration` in seconds |
+| `schedule` covering the whole week | `AccessPolicy` = `Deny`, no schedule |
 | the device and its rule | `Alias` = `cpec-pc-<mac>-<hash of the rule>` |
 
+Free stretches are cut at midnight, and days with the same free hours
+share one `Schedule` row. A device blocked Monday and Tuesday from 21:00
+to 22:00 gets three: Monday and Tuesday 00:00 for 21 hours, Monday and
+Tuesday 22:00 for 2 hours, and the other five days whole.
+
 The alias is how the app knows its rows and whether one is current: a
-changed rule has a different hash, so its row is replaced.
+changed rule has a different hash, so its row is replaced. Rows written
+by releases before 0.2.1 hash differently and are replaced the first
+time 0.2.1 runs.
 
 ## Install
 
@@ -188,7 +211,8 @@ app. CI fails a binary over 1 MB.
 
 `compatibility.yaml` has the record: prplOS 5.2.1, emulated in the
 [cpe-labs](https://github.com/ispx-limited/cpe-labs) harness, against
-`server/policy_server.py`. Seen there, by reading the gateway's table:
+`server/policy_server.py`. Besides the device's traffic, above, seen
+there by reading the gateway's table:
 
 - two devices' rules written with their schedules;
 - a changed policy replacing them, with an operator's own row untouched;
@@ -224,7 +248,8 @@ the release lists them by digest, and each is signed.
 - Releases before 0.2.0 were signed when the organisation was named
   broadbandhub. To verify one, give
   `https://github.com/broadbandhub/app-sample-parental-control/` as the certificate identity.
-- Whether the gateway blocks anything is untested, as above.
+- Blocking has been watched on prplOS only. Check it on any other
+  firmware the same way: a device on the LAN, and its traffic.
 - Plain HTTP: the household's password and its policy cross the network
   in the clear. A real deployment needs TLS, which this sample does not
   link.
