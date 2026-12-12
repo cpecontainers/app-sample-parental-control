@@ -71,7 +71,15 @@ jobs:
       - name: Static binaries for every architecture
         run: |
           docker buildx build --target binaries -o out .
-          cd out && sha256sum parental-control-* > SHA256SUMS && cat SHA256SUMS
+      # RDK-B pulls no image: its software module manager fetches a tar of
+      # an OCI bundle over HTTP. One per Arm architecture, around the same
+      # binaries, so the sums and the attestation below cover them too.
+      - name: RDK-B bundles
+        run: |
+          rdkb/bundle.sh out/parental-control-aarch64-unknown-linux-musl arm64 out/parental-control-rdkb-arm64.tar
+          rdkb/bundle.sh out/parental-control-armv7-unknown-linux-musleabihf arm out/parental-control-rdkb-armv7.tar
+      - name: Checksums
+        run: cd out && sha256sum parental-control-* > SHA256SUMS && cat SHA256SUMS
       - name: Attest the binaries
         uses: actions/attest-build-provenance@v2
         with:

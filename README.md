@@ -192,6 +192,33 @@ The tag names the gateway's architecture. A release's plain tag,
 pull; `<version>-amd64`, `<version>-arm64` and `<version>-armv7` each
 name one architecture's image by itself.
 
+### On RDK-B
+
+RDK-B's software module manager fetches a tar of an OCI bundle over
+HTTP, and an install passes the app no settings: they are in the bundle.
+To change a setting, make a bundle around the released binary with
+[`rdkb/bundle.sh`](rdkb/bundle.sh), which needs `jq`:
+
+```bash
+rdkb/bundle.sh parental-control-aarch64-unknown-linux-musl arm64 parental-control.tar \
+  PARENTAL_API_URL=http://<id>:<password>@<host>/households/<id>
+```
+
+Serve it from a host whose name has a dot in it, then:
+
+```
+Device.SoftwareModules.InstallDU(
+  URL="http://<host>/parental-control.tar",
+  UUID="<a UUID>",
+  ExecutionEnvRef="default")
+```
+
+The bundle shares the gateway's network and its resolver, and binds in
+the Broker's sockets. **The RDK-B reference image has no
+`Device.Hosts.AccessControl.`**, so the app installs, polls and reports,
+and blocks nothing: each device's rule is reported as an error. The
+bundle is for RDK-B builds that add it.
+
 ## Footprint
 
 | | |
@@ -219,6 +246,11 @@ there by reading the gateway's table:
 - an invalid policy and a stopped service each changing nothing;
 - an uninstall removing the app's rows and reporting it.
 
+On RDK-B 2026Q1, emulated, it installed from a bundle, polled the
+service and posted its status, and blocked nothing: the reference image
+has no `Device.Hosts.AccessControl.`, and the app reported each rule's
+error to the service.
+
 It has not run on OpenWrt with the iopsys stack as cpe-labs builds it:
 that build gives apps no client socket and has no `Device.Hosts.`.
 
@@ -243,13 +275,22 @@ Each architecture's image is also tagged by itself, `<version>-amd64`,
 cannot read a multi-architecture image. `images-by-architecture.txt` on
 the release lists them by digest, and each is signed.
 
+Each release also carries `parental-control-rdkb-arm64.tar` and
+`parental-control-rdkb-armv7.tar`, for RDK-B, which pulls no image: OCI
+bundles around the same binaries, in the same `SHA256SUMS` and
+attestations.
+
 ## Limitations
 
 - Releases before 0.2.0 were signed when the organisation was named
   broadbandhub. To verify one, give
   `https://github.com/broadbandhub/app-sample-parental-control/` as the certificate identity.
 - Blocking has been watched on prplOS only. Check it on any other
-  firmware the same way: a device on the LAN, and its traffic.
+  firmware the same way: a device on the LAN, and its traffic. The
+  RDK-B reference image has no `Device.Hosts.AccessControl.` to block
+  with.
+- The armv7 RDK-B bundle has not been run. The template's has, as a
+  32-bit process on the 64-bit reference image.
 - Plain HTTP: the household's password and its policy cross the network
   in the clear. A real deployment needs TLS, which this sample does not
   link.
