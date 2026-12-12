@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/cpecontainers/app-sample-parental-control/compare/v0.2.1...v0.3.0) (2026-12-12)
+
+
+### Added
+
+* every release carries RDK-B bundles for arm64 and armv7 ([#10](https://github.com/cpecontainers/app-sample-parental-control/issues/10)) ([ca157d0](https://github.com/cpecontainers/app-sample-parental-control/commit/ca157d09f4f8d57eb32e33217ebb0587d417e6a8))
+
 ## [0.2.1](https://github.com/cpecontainers/app-sample-parental-control/compare/v0.2.0...v0.2.1) (2026-12-12)
 
 
