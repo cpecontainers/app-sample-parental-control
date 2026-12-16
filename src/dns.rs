@@ -28,11 +28,12 @@ pub fn default_gateway(route_table: &str) -> Option<SocketAddr> {
             f.get(2)?,
             u32::from_str_radix(f.get(3)?, 16).ok()?,
         );
-        // RTF_GATEWAY. The kernel prints addresses in host byte order.
+        // RTF_GATEWAY. The kernel prints the address's network-order bytes
+        // as a host integer, so its native bytes are the address on any CPU.
         if *destination != "00000000" || flags & 2 == 0 {
             return None;
         }
-        let address = u32::from_str_radix(gateway, 16).ok()?.to_le_bytes();
+        let address = u32::from_str_radix(gateway, 16).ok()?.to_ne_bytes();
         Some(SocketAddr::new(Ipv4Addr::from(address).into(), 53))
     })
 }
@@ -175,11 +176,17 @@ mod tests {
 
     #[test]
     fn gateway_from_the_route_table() {
-        let table = "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\n\
-                     eth0\t0001A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\n\
-                     eth0\t00000000\t0101A8C0\t0003\t0\t0\t0\t00000000\n";
+        let hex = |a: [u8; 4]| format!("{:08X}", u32::from_ne_bytes(a));
+        let table = format!(
+            "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\n\
+             eth0\t{}\t00000000\t0001\t0\t0\t0\t{}\n\
+             eth0\t00000000\t{}\t0003\t0\t0\t0\t00000000\n",
+            hex([192, 168, 1, 0]),
+            hex([255, 255, 255, 0]),
+            hex([192, 168, 1, 1]),
+        );
         assert_eq!(
-            default_gateway(table),
+            default_gateway(&table),
             Some("192.168.1.1:53".parse().unwrap())
         );
         assert_eq!(default_gateway("Iface\tDestination\n"), None);
