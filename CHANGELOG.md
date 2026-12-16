@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/cpecontainers/app-sample-parental-control/compare/v0.3.0...v0.4.0) (2026-12-16)
+
+
+### Added
+
+* a linux/mips64 build, for big-endian Octeon gateways ([#12](https://github.com/cpecontainers/app-sample-parental-control/issues/12)) ([c9d5952](https://github.com/cpecontainers/app-sample-parental-control/commit/c9d59527c44135e4fff81406024a48141b7227c7))
+
 ## [0.3.0](https://github.com/cpecontainers/app-sample-parental-control/compare/v0.2.1...v0.3.0) (2026-12-12)
 
 
