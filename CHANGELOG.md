@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/cpecontainers/app-sample-parental-control/compare/v0.4.1...v0.5.0) (2026-12-22)
+
+
+### Added
+
+* schedules in Device.Schedules on TR-181 2.17 gateways, and a household in three messages ([#16](https://github.com/cpecontainers/app-sample-parental-control/issues/16)) ([87ba95a](https://github.com/cpecontainers/app-sample-parental-control/commit/87ba95acb90319b6ff593e3719d32d9f5f79ba05))
+
 ## [0.4.1](https://github.com/cpecontainers/app-sample-parental-control/compare/v0.4.0...v0.4.1) (2026-12-22)
 
 
