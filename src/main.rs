@@ -11,6 +11,7 @@ mod dns;
 mod enforce;
 mod http;
 mod policy;
+mod rdkb;
 
 use http::Url;
 use std::net::SocketAddr;
@@ -93,7 +94,10 @@ impl Status {
             self.enforcement,
             // With nothing read from the gateway this pass, how many rules
             // are in force there is not known.
-            if self.enforcement == "tr181-hosts-accesscontrol" {
+            if matches!(
+                self.enforcement,
+                "tr181-hosts-accesscontrol" | "rdkb-managed-devices"
+            ) {
                 self.outcome.rules.to_string()
             } else {
                 "null".into()
@@ -108,10 +112,21 @@ impl Status {
 /// Makes the gateway's table match `devices`.
 fn apply(cfg: &Config, devices: &[policy::Device]) -> (&'static str, enforce::Outcome) {
     match usp::client::Client::connect(cfg.socket.as_deref(), ENDPOINT, TIMEOUT) {
-        Ok(mut gateway) => (
-            "tr181-hosts-accesscontrol",
-            enforce::reconcile(&mut gateway, devices),
-        ),
+        // RDK-B has no Device.Hosts.AccessControl., and its own parental
+        // control instead.
+        Ok(mut gateway) => {
+            if rdkb::available(&mut gateway) {
+                (
+                    "rdkb-managed-devices",
+                    rdkb::reconcile(&mut gateway, devices),
+                )
+            } else {
+                (
+                    "tr181-hosts-accesscontrol",
+                    enforce::reconcile(&mut gateway, devices),
+                )
+            }
+        }
         Err(e) => {
             let outcome = enforce::Outcome {
                 errors: vec![format!("the gateway's data model cannot be reached: {e}")],

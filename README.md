@@ -50,6 +50,10 @@ The other samples observe. This one writes, so:
   to TR-181 2.16 those are the `Schedule.` rows under each row. From
   2.17 they are rows of `Device.Schedules.Schedule.`, which a row names
   in `ScheduleRef`; the app uses these when the gateway has that table.
+  RDK-B has neither, and the app writes its own parental control rows
+  instead, `Device.X_Comcast_com_ParentalControl.ManagedDevices.Device.`:
+  one a blocked stretch of a day, `AllowAll` on so that only those rows
+  block.
 - **It touches only rows it made.** Its rows carry an alias beginning
   `cpec-pc-`. A rule set by the operator, the subscriber or another app
   is never changed or removed.
@@ -123,7 +127,7 @@ Sent after every poll, and once more as the app stops:
 | Field | |
 |---|---|
 | `policy_version` | The version just applied, or `null` when none was: the policy could not be fetched, was refused, or the app is stopping |
-| `enforcement` | `tr181-hosts-accesscontrol` when the gateway's table was read and written. `unavailable` when the gateway's data model could not be reached, so nothing is enforced. `unchanged` when no policy was applied this time |
+| `enforcement` | `tr181-hosts-accesscontrol` when the gateway's table was read and written, `rdkb-managed-devices` when RDK-B's own parental control table was. `unavailable` when the gateway's data model could not be reached, so nothing is enforced. `unchanged` when no policy was applied this time |
 | `rules` | Rows of this app in the table now, or `null` when the table was not read |
 | `added`, `removed` | Rows made and removed this time |
 | `errors` | What went wrong, as text |
@@ -256,10 +260,14 @@ there by reading the gateway's table:
 - an invalid policy and a stopped service each changing nothing;
 - an uninstall removing the app's rows and reporting it.
 
-On RDK-B 2026Q1, emulated, it installed from a bundle, polled the
-service and posted its status, and blocked nothing: the reference image
-has no `Device.Hosts.AccessControl.`, and the app reported each rule's
-error to the service.
+On RDK-B 2026Q1, emulated, it installed from a bundle and wrote its rows
+to `Device.X_Comcast_com_ParentalControl.ManagedDevices.`, as the image
+has no `Device.Hosts.AccessControl.`. The device on the gateway's LAN lost
+the internet in a window covering the time and had it back when the
+window moved later. The agent reaches that table only with the cpe-labs
+harness's additions to its configuration. Dobby kills a container half a
+second after asking it to stop, so on an uninstall the app may not get
+to remove its rows.
 
 On OpenWrt with the iopsys stack, emulated in the same harness, it
 wrote its rows with schedules in `Device.Schedules.Schedule.`, named by
