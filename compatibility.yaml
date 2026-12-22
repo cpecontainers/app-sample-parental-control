@@ -95,3 +95,61 @@ records:
       - name: uninstall
         result: pass
         note: The process stopped.
+  - appVersion: 0.5.0
+    date: 2026-12-22
+    firmware:
+      name: prplOS
+      version: 5.2.1
+      build: r0+32319-24d86c7a82
+      architecture: x86-64
+      target: emulated
+    executionEnvironment: generic (lxc:5.0.3)
+    evidence:
+      tier: reproduced
+      harness: https://github.com/ispx-limited/cpe-labs
+      procedure: https://github.com/cpecontainers/app-template/blob/main/docs/testing.md
+    result: pass
+    checks:
+      - name: install
+        result: pass
+        note: Installed by InstallDU() from a registry, with HostObject for the Broker's sockets and NetworkConfig Lan and Wan.
+      - name: tr181-hosts-accesscontrol
+        result: pass
+        note: A household of eleven devices went in as eleven rows, each scheduled one with its Schedule rows, read back through the ACS. A device added to the policy later was added without touching the other rows.
+      - name: schedule
+        result: pass
+        note: The device on the gateway's LAN lost the internet in a window covering the time and had it back when the window moved later.
+      - name: uninstall
+        result: pass
+        note: The app removed all its rows as it stopped.
+  - appVersion: 0.5.0
+    date: 2026-12-22
+    firmware:
+      name: OpenWrt
+      version: 24.10.8
+      build: r29233-443ec4032a, iopsys feed df9cd368
+      architecture: x86-64
+      target: emulated
+    executionEnvironment: crun (swmodd)
+    evidence:
+      tier: reproduced
+      harness: https://github.com/ispx-limited/cpe-labs
+      procedure: https://github.com/cpecontainers/app-template/blob/main/docs/testing.md
+    # Needs the cpe-labs patches to hostmngr: at the pinned feed it drops
+    # ScheduleRef and the schedules of every row after the first.
+    result: pass
+    measured:
+      memoryBytes: 950000
+    checks:
+      - name: install
+        result: pass
+        note: Installed by InstallDU() from a registry with EnvVariable for the policy service.
+      - name: tr181-hosts-accesscontrol
+        result: pass
+        note: A household of eleven devices went in as eleven rows and thirteen Device.Schedules.Schedule rows named by ScheduleRef, read back through the ACS, a second after the app started.
+      - name: schedule
+        result: pass
+        note: The device on the gateway's LAN lost the internet in a window covering the time, and had it back when the window moved later and the app replaced its row and schedules.
+      - name: uninstall
+        result: pass
+        note: The app removed its rows and their schedules as it stopped.
