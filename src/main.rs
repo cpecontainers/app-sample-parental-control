@@ -14,17 +14,10 @@ mod policy;
 
 use http::Url;
 use std::net::SocketAddr;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 const ENDPOINT: &str = "os::parental-control";
-
-static STOP: AtomicBool = AtomicBool::new(false);
-
-extern "C" fn on_signal(_: libc::c_int) {
-    STOP.store(true, Ordering::Relaxed);
-}
 
 struct Config {
     api: Url,
@@ -179,23 +172,19 @@ fn main() {
     };
     // The app is the first process in its container, and the kernel
     // delivers a signal to that process only if it has asked for it.
-    // SAFETY: the handler stores to an atomic and does nothing else.
-    unsafe {
-        libc::signal(libc::SIGTERM, on_signal as *const () as libc::sighandler_t);
-        libc::signal(libc::SIGINT, on_signal as *const () as libc::sighandler_t);
-    }
+    usp::stop::watch();
     loop {
         report(&cfg, &pass(&cfg));
         if once {
             return;
         }
         for _ in 0..cfg.poll {
-            if STOP.load(Ordering::Relaxed) {
+            if usp::stop::requested() {
                 break;
             }
             std::thread::sleep(Duration::from_secs(1));
         }
-        if STOP.load(Ordering::Relaxed) {
+        if usp::stop::requested() {
             break;
         }
     }

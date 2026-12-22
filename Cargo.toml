@@ -11,7 +11,7 @@ libc = "0.2"
 # The policy is JSON from outside the gateway. A parser written here
 # would be the riskiest code in the app.
 serde_json = { version = "1", default-features = false, features = ["std"] }
-usp = { git = "https://github.com/cpecontainers/usp", tag = "v0.1.0" }
+usp = { git = "https://github.com/cpecontainers/usp", tag = "v0.5.0" }
 
 # Size first. A gateway's app container can be as small as a few megabytes
 # of disk and memory for everything in it.
