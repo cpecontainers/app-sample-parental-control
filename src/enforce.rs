@@ -241,7 +241,7 @@ fn add_batch(table: &mut impl Table, devices: &[&Device], shared: bool) -> Resul
         Err(e) => {
             if !made_schedules.is_empty() {
                 let s: Vec<&str> = made_schedules.iter().map(String::as_str).collect();
-                let _ = table.delete_all(&s);
+                let _ = delete(table, &s);
             }
             return Err(e);
         }
@@ -262,9 +262,24 @@ fn add_batch(table: &mut impl Table, devices: &[&Device], shared: bool) -> Resul
             .chain(&made_schedules)
             .map(String::as_str)
             .collect();
-        let _ = table.delete_all(&rows);
+        let _ = delete(table, &rows);
     }
     filled
+}
+
+/// Deletes `rows` with one message for each table. A USP Broker refuses
+/// one delete across USP Services, and on the iopsys stack the access
+/// control rows and the schedules are two. Access control rows go first,
+/// as they name the schedules.
+fn delete(table: &mut impl Table, rows: &[&str]) -> Result<(), String> {
+    let (schedules, rest): (Vec<&str>, Vec<&str>) =
+        rows.iter().partition(|r| r.starts_with(SCHEDULES));
+    for group in [rest, schedules] {
+        if !group.is_empty() {
+            table.delete_all(&group)?;
+        }
+    }
+    Ok(())
 }
 
 /// Rows to add, each a table and its parameters.
@@ -344,7 +359,7 @@ pub fn reconcile(table: &mut impl Table, devices: &[Device]) -> Outcome {
     }
     if !stale.is_empty() {
         let rows: Vec<&str> = stale.iter().map(String::as_str).collect();
-        match table.delete_all(&rows) {
+        match delete(table, &rows) {
             Ok(()) => out.removed = rows_removed,
             Err(e) => out
                 .errors
@@ -464,6 +479,11 @@ mod tests {
         }
         fn delete_all(&mut self, rows: &[&str]) -> Result<(), String> {
             self.messages += 1;
+            // As the iopsys Broker does: the two tables are two USP Services.
+            let schedules = rows.iter().filter(|r| r.starts_with(SCHEDULES)).count();
+            if schedules != 0 && schedules != rows.len() {
+                return Err("USP error 7005".into());
+            }
             self.rows
                 .retain(|(p, _)| !rows.iter().any(|r| p.starts_with(r)));
             Ok(())
@@ -684,7 +704,7 @@ mod tests {
         assert_eq!(t.schedules().unwrap().len(), 4);
         t.messages = 0;
         let out = reconcile(&mut t, &[]);
-        assert_eq!((out.removed, t.messages), (1, 1));
+        assert_eq!((out.removed, t.messages), (1, 2), "rows, then schedules");
         assert!(t.own().is_empty());
         let left: Vec<String> = t.schedules().unwrap().into_iter().map(|(p, _)| p).collect();
         assert_eq!(left, [theirs]);
@@ -717,5 +737,21 @@ mod tests {
         let out = reconcile(&mut t, &[evenings("02:00:00:00:00:0B", 60)]);
         assert_eq!((out.added, out.errors.len()), (0, 1));
         assert!(t.schedules().unwrap().is_empty());
+    }
+
+    #[test]
+    fn with_shared_schedules_a_changed_rule_replaces_its_row_and_schedules() {
+        let mut t = Fake::shared();
+        reconcile(&mut t, &[evenings("02:00:00:00:00:0B", 60)]);
+        let out = reconcile(&mut t, &[evenings("02:00:00:00:00:0B", 90)]);
+        assert_eq!(
+            (out.rules, out.added, out.removed, out.errors.len()),
+            (1, 1, 1, 0)
+        );
+        let row = t.own()[0].to_string();
+        let alias = t.value(&row, "Alias");
+        let schedules = t.schedules().unwrap();
+        assert_eq!(schedules.len(), 3);
+        assert!(schedules.iter().all(|(_, a)| is_schedule_of(a, &alias)));
     }
 }
