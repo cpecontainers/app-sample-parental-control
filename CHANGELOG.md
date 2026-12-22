@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/cpecontainers/app-sample-parental-control/compare/v0.4.0...v0.4.1) (2026-12-22)
+
+
+### Fixed
+
+* stop when the gateway stops the app, on every runtime ([#14](https://github.com/cpecontainers/app-sample-parental-control/issues/14)) ([316561a](https://github.com/cpecontainers/app-sample-parental-control/commit/316561ab55d3644b482a077064892ec4dc8ae71f))
+
 ## [0.4.0](https://github.com/cpecontainers/app-sample-parental-control/compare/v0.3.0...v0.4.0) (2026-12-16)
 
 
