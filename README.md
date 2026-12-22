@@ -265,9 +265,9 @@ to `Device.X_Comcast_com_ParentalControl.ManagedDevices.`, as the image
 has no `Device.Hosts.AccessControl.`. The device on the gateway's LAN lost
 the internet in a window covering the time and had it back when the
 window moved later. The agent reaches that table only with the cpe-labs
-harness's additions to its configuration. Dobby kills a container half a
-second after asking it to stop, so on an uninstall the app may not get
-to remove its rows.
+harness's additions to its configuration. An uninstall removed its rows
+with the harness's patch to Dobby, which otherwise kills a container half
+a second after asking it to stop, too soon for the app to remove them.
 
 On OpenWrt with the iopsys stack, emulated in the same harness, it
 wrote its rows with schedules in `Device.Schedules.Schedule.`, named by
