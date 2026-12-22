@@ -45,9 +45,11 @@ gateway did as the standard says; the app was wrong.
 
 The other samples observe. This one writes, so:
 
-- **It writes to one table and nowhere else:**
-  `Device.Hosts.AccessControl.` and the `Schedule.` rows under its own
-  rows.
+- **It writes to one table and its schedules, nowhere else:**
+  `Device.Hosts.AccessControl.`, and the schedules of its own rows. Up
+  to TR-181 2.16 those are the `Schedule.` rows under each row. From
+  2.17 they are rows of `Device.Schedules.Schedule.`, which a row names
+  in `ScheduleRef`; the app uses these when the gateway has that table.
 - **It touches only rows it made.** Its rows carry an alias beginning
   `cpec-pc-`. A rule set by the operator, the subscriber or another app
   is never changed or removed.
@@ -56,6 +58,12 @@ The other samples observe. This one writes, so:
 - **A row is enabled last.** It is made disabled, given its hours, and
   only then switched on, so the gateway never acts on half a rule. If
   the hours are refused the row is removed.
+- **A household goes in with three messages, however many devices.**
+  All the rows in one, all their schedules in one, and the enabling in
+  one. A gateway whose access control is its firewall may rebuild the
+  firewall for each message. If the gateway refuses a batch, the app
+  adds the devices one by one, so one device it refuses does not keep
+  the rest out.
 - **When the service cannot be reached, nothing changes.** The rules in
   force stay in force. The same when a policy is refused.
 - **When the app stops, its rows go.** A stop is usually an uninstall,
@@ -161,6 +169,7 @@ policy lists: the hours the device is free.
 | `schedule` | `AccessPolicy` = `Allow`, with a `Schedule.` row for each stretch of the week outside the blocked windows: `Day` as `Monday,Tuesday`, `StartTime` as `HH:MM`, `Duration` in seconds |
 | `schedule` covering the whole week | `AccessPolicy` = `Deny`, no schedule |
 | the device and its rule | `Alias` = `cpec-pc-<mac>-<hash of the rule>` |
+| a schedule in `Device.Schedules.Schedule.` | `Alias` = the row's alias with `_` for `-`, then `_<n>`. The iopsys stack takes only letters, digits and `_` here |
 
 Free stretches are cut at midnight, and days with the same free hours
 share one `Schedule` row. A device blocked Monday and Tuesday from 21:00
@@ -252,8 +261,13 @@ service and posted its status, and blocked nothing: the reference image
 has no `Device.Hosts.AccessControl.`, and the app reported each rule's
 error to the service.
 
-It has not run on OpenWrt with the iopsys stack as cpe-labs builds it:
-that build gives apps no client socket and has no `Device.Hosts.`.
+On OpenWrt with the iopsys stack, emulated in the same harness, it
+wrote its rows with schedules in `Device.Schedules.Schedule.`, named by
+`ScheduleRef`. The device on the gateway's LAN lost the internet in a
+window covering the time and had it back when the window moved later.
+That needs the harness's patch to hostmngr: at its pinned commit,
+hostmngr looks schedules up where bbfdm no longer keeps them, so it
+accepts a `ScheduleRef` and stores nothing.
 
 ## Build
 
