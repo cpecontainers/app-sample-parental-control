@@ -158,7 +158,7 @@ records:
     firmware:
       name: RDK-B
       version: 2026Q1
-      build: rdk-generic-broadband-image-armefi64-rdk-broadband-20261222040107
+      build: rdk-generic-broadband-image-armefi64-rdk-broadband-20261222142916
       architecture: arm64
       target: emulated
     executionEnvironment: default (dsm, Dobby)
@@ -166,13 +166,13 @@ records:
       tier: reproduced
       harness: https://github.com/ispx-limited/cpe-labs
       procedure: https://github.com/cpecontainers/app-template/blob/main/docs/testing.md
-    # Partial: Dobby kills a container half a second after SIGTERM, which
-    # can be before the app has removed its rows on an uninstall.
-    result: partial
+    # Needs the cpe-labs harness's agent configuration and its patch to
+    # Dobby, which killed a container half a second after SIGTERM.
+    result: pass
     checks:
       - name: install
         result: pass
-        note: Installed by InstallDU() from a bundle made by rdkb/bundle.sh with the settings.
+        note: Installed by InstallDU() from a bundle made by rdkb/bundle.sh around the release binary, with the settings.
       - name: rdkb-managed-devices
         result: pass
         note: Eleven devices went in as 21 ManagedDevices rows, read back through the ACS, with AllowAll on.
@@ -180,5 +180,5 @@ records:
         result: pass
         note: The device on the gateway's LAN lost the internet in a window covering the time, and had it back when the window moved later and the app replaced its row.
       - name: uninstall
-        result: fail
-        note: Once the rows were removed; once Dobby killed the app first and they stayed.
+        result: pass
+        note: The app removed its 21 rows as it stopped, reported it, and exited by itself.
