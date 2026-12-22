@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/cpecontainers/app-sample-parental-control/compare/v0.5.0...v0.6.0) (2026-12-22)
+
+
+### Added
+
+* block devices on RDK-B through its own parental control table ([#18](https://github.com/cpecontainers/app-sample-parental-control/issues/18)) ([6ddec4e](https://github.com/cpecontainers/app-sample-parental-control/commit/6ddec4e47bff64a90aaf39db5b7bceefab3b936d))
+
 ## [0.5.0](https://github.com/cpecontainers/app-sample-parental-control/compare/v0.4.1...v0.5.0) (2026-12-22)
 
 
